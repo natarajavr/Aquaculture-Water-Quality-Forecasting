@@ -1,0 +1,2345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PondPulse — Aquaculture Water Quality Forecasting &amp; Aerator Control</title>
+  <style>
+    :root {
+      --bg-deep: #03151e;
+      --bg-mid: #062b37;
+      --bg-surface: #0a424e;
+      --glass-bg: rgba(7, 34, 46, 0.66);
+      --glass-bg-elevated: rgba(10, 46, 61, 0.78);
+      --glass-border: rgba(103, 232, 249, 0.16);
+      --glass-border-strong: rgba(103, 232, 249, 0.34);
+      --text-primary: #ecfeff;
+      --text-secondary: #a5cbd6;
+      --text-muted: #6fa0af;
+
+      --cyan: #22d3ee;
+      --cyan-soft: rgba(34, 211, 238, 0.16);
+      --violet: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.16);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.16);
+
+      --healthy: #34d399;
+      --healthy-bg: rgba(16, 185, 129, 0.18);
+      --watch: #fbbf24;
+      --watch-bg: rgba(245, 158, 11, 0.2);
+      --danger: #fb7185;
+      --danger-bg: rgba(244, 63, 94, 0.22);
+
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --shadow-glass: 0 14px 36px rgba(1, 10, 16, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+      --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      color-scheme: dark;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      background:
+        radial-gradient(1200px 600px at 12% -5%, rgba(34, 211, 238, 0.14), transparent 60%),
+        radial-gradient(900px 550px at 88% 8%, rgba(20, 184, 166, 0.16), transparent 60%),
+        radial-gradient(1000px 700px at 50% 105%, rgba(14, 116, 144, 0.22), transparent 65%),
+        linear-gradient(160deg, var(--bg-deep) 0%, var(--bg-mid) 52%, var(--bg-surface) 100%);
+      background-attachment: fixed;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 12px;
+      z-index: 1000;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      background: var(--cyan);
+      color: #03151e;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .skip-link:focus {
+      left: 12px;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 2px;
+    }
+
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-glass);
+    }
+
+    .app-shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 22px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.24), rgba(20, 184, 166, 0.28));
+      border: 1px solid rgba(34, 211, 238, 0.4);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-sub {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sim-clock {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: var(--radius-md);
+      background: rgba(3, 21, 30, 0.55);
+      border: 1px solid var(--glass-border);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--text-primary);
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--healthy);
+      box-shadow: 0 0 8px var(--healthy);
+      animation: pulse-dot 1.8s ease-in-out infinite;
+    }
+
+    .live-dot.paused {
+      background: var(--text-muted);
+      box-shadow: none;
+      animation: none;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.82); }
+    }
+
+    .speed-group {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(3, 21, 30, 0.55);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-md);
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--glass-border);
+      background: rgba(12, 54, 70, 0.55);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+    }
+
+    .btn:hover {
+      background: rgba(20, 78, 98, 0.72);
+      border-color: var(--glass-border-strong);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-ghost {
+      border: 1px solid transparent;
+      background: transparent;
+      padding: 5px 10px;
+      color: var(--text-secondary);
+      border-radius: 7px;
+    }
+
+    .btn-ghost:hover {
+      background: rgba(34, 211, 238, 0.12);
+      color: var(--text-primary);
+      border-color: transparent;
+    }
+
+    .btn-ghost[aria-pressed="true"] {
+      background: rgba(34, 211, 238, 0.22);
+      color: var(--cyan);
+      border-color: rgba(34, 211, 238, 0.45);
+    }
+
+    .btn-accent {
+      background: rgba(34, 211, 238, 0.18);
+      border-color: rgba(34, 211, 238, 0.45);
+      color: var(--cyan);
+    }
+
+    .btn-accent:hover {
+      background: rgba(34, 211, 238, 0.28);
+    }
+
+    .btn-warn {
+      background: rgba(251, 191, 36, 0.16);
+      border-color: rgba(251, 191, 36, 0.4);
+      color: var(--amber);
+    }
+
+    .btn-warn:hover {
+      background: rgba(251, 191, 36, 0.26);
+    }
+
+    /* Status Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      border: 1px solid transparent;
+    }
+
+    .badge-healthy {
+      color: var(--healthy);
+      background: var(--healthy-bg);
+      border-color: rgba(52, 211, 153, 0.35);
+    }
+
+    .badge-watch {
+      color: var(--watch);
+      background: var(--watch-bg);
+      border-color: rgba(251, 191, 36, 0.38);
+    }
+
+    .badge-danger {
+      color: var(--danger);
+      background: var(--danger-bg);
+      border-color: rgba(251, 113, 133, 0.45);
+    }
+
+    .badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    /* KPI Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .kpi-card {
+      padding: 18px 20px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 3px;
+      opacity: 0.9;
+    }
+
+    .kpi-card.kpi-do::before { background: linear-gradient(90deg, var(--cyan), transparent 85%); }
+    .kpi-card.kpi-ph::before { background: linear-gradient(90deg, var(--violet), transparent 85%); }
+    .kpi-card.kpi-temp::before { background: linear-gradient(90deg, var(--amber), transparent 85%); }
+
+    .kpi-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .kpi-label {
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .kpi-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    .kpi-main {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: 2.2rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-do .kpi-value { color: var(--cyan); }
+    .kpi-ph .kpi-value { color: var(--violet); }
+    .kpi-temp .kpi-value { color: var(--amber); }
+
+    .kpi-unit {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-left: 4px;
+    }
+
+    .kpi-delta {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      text-align: right;
+    }
+
+    .kpi-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(103, 232, 249, 0.1);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .kpi-foot strong {
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-weight: 600;
+    }
+
+    /* Main Workspace Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .charts-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .chart-card {
+      padding: 16px 18px 14px;
+    }
+
+    .chart-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .chart-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .chart-title {
+      margin: 0;
+      font-size: 0.98rem;
+      font-weight: 700;
+    }
+
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-line {
+      width: 16px;
+      height: 2px;
+      display: inline-block;
+    }
+
+    .legend-dashed {
+      width: 16px;
+      height: 0;
+      border-top: 2px dashed currentColor;
+      display: inline-block;
+    }
+
+    .legend-band {
+      width: 14px;
+      height: 10px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 215px;
+    }
+
+    .chart-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(3, 20, 29, 0.94);
+      border: 1px solid var(--glass-border-strong);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-size: 0.76rem;
+      color: var(--text-primary);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      z-index: 20;
+      min-width: 170px;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+
+    .chart-tooltip.visible {
+      opacity: 1;
+    }
+
+    .chart-tooltip .tt-time {
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+      font-size: 0.72rem;
+    }
+
+    .chart-tooltip .tt-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: var(--font-mono);
+    }
+
+    /* Side Column: Aerator & Event Log */
+    .side-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .aerator-card {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    /* Aerator Tank Animation */
+    .aerator-stage {
+      position: relative;
+      height: 168px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(180deg, rgba(14, 116, 144, 0.25) 0%, rgba(6, 56, 71, 0.65) 45%, rgba(3, 27, 36, 0.9) 100%);
+      border: 1px solid rgba(34, 211, 238, 0.22);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .water-surface {
+      position: absolute;
+      top: 26px;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(103, 232, 249, 0.65), transparent);
+    }
+
+    .aerator-stage.is-on .water-surface {
+      animation: water-ripple 1.4s ease-in-out infinite;
+    }
+
+    @keyframes water-ripple {
+      0%, 100% { transform: scaleY(1) translateY(0); opacity: 0.7; }
+      50% { transform: scaleY(1.8) translateY(-1px); opacity: 1; }
+    }
+
+    .impeller-housing {
+      position: relative;
+      z-index: 2;
+      width: 92px;
+      height: 92px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(34, 211, 238, 0.16), rgba(3, 21, 30, 0.72));
+      border: 2px solid rgba(103, 232, 249, 0.35);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.35);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .aerator-stage.is-on .impeller-housing {
+      border-color: var(--cyan);
+      box-shadow: 0 0 28px rgba(34, 211, 238, 0.38);
+    }
+
+    .impeller-svg {
+      width: 68px;
+      height: 68px;
+      color: var(--text-muted);
+      transition: color 0.25s ease;
+    }
+
+    .aerator-stage.is-on .impeller-svg {
+      color: var(--cyan);
+      animation: spin-fan 0.9s linear infinite;
+    }
+
+    @keyframes spin-fan {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .bubbles-layer {
+      position: absolute;
+      inset: 28px 0 0 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    .aerator-stage.is-on .bubbles-layer {
+      opacity: 1;
+    }
+
+    .bubble {
+      position: absolute;
+      bottom: -10px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #ecfeff, rgba(34, 211, 238, 0.45));
+      border: 1px solid rgba(165, 243, 252, 0.65);
+      animation: rise-bubble var(--dur, 2.2s) linear infinite;
+      animation-delay: var(--delay, 0s);
+      animation-play-state: paused;
+    }
+
+    .aerator-stage.is-on .bubble {
+      animation-play-state: running;
+    }
+
+    @keyframes rise-bubble {
+      0% { transform: translateY(0) translateX(0) scale(0.75); opacity: 0; }
+      15% { opacity: 0.9; }
+      75% { opacity: 0.75; }
+      100% { transform: translateY(-135px) translateX(var(--drift, 8px)) scale(1.1); opacity: 0; }
+    }
+
+    .stage-overlay-label {
+      position: absolute;
+      bottom: 8px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+      z-index: 3;
+    }
+
+    /* Controls inside Aerator */
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: rgba(3, 21, 30, 0.48);
+      border: 1px solid rgba(103, 232, 249, 0.12);
+    }
+
+    .control-label {
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    .control-sub {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: rgba(3, 21, 30, 0.75);
+      border: 1px solid var(--glass-border);
+      border-radius: 9px;
+      padding: 2px;
+    }
+
+    .segmented button {
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .segmented button[aria-checked="true"] {
+      background: rgba(34, 211, 238, 0.22);
+      color: var(--cyan);
+    }
+
+    .switch-btn {
+      position: relative;
+      width: 52px;
+      height: 28px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border-strong);
+      background: rgba(15, 23, 42, 0.75);
+      cursor: pointer;
+      padding: 0;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .switch-btn[aria-checked="true"] {
+      background: rgba(34, 211, 238, 0.35);
+      border-color: var(--cyan);
+    }
+
+    .switch-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .switch-thumb {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--text-primary);
+      transition: transform 0.2s ease;
+    }
+
+    .switch-btn[aria-checked="true"] .switch-thumb {
+      transform: translateX(24px);
+      background: #ecfeff;
+      box-shadow: 0 0 10px var(--cyan);
+    }
+
+    .slider-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: rgba(3, 21, 30, 0.48);
+      border: 1px solid rgba(103, 232, 249, 0.12);
+    }
+
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+    }
+
+    .slider-top output {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--cyan);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .stats-mini-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat-box {
+      padding: 10px 10px;
+      border-radius: var(--radius-md);
+      background: rgba(3, 21, 30, 0.5);
+      border: 1px solid rgba(103, 232, 249, 0.12);
+    }
+
+    .stat-box-label {
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .stat-box-val {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-top: 2px;
+      color: var(--text-primary);
+    }
+
+    /* Event Log */
+    .log-card {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .log-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      max-height: 290px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .log-item {
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: rgba(3, 21, 30, 0.52);
+      border-left: 3px solid var(--cyan);
+      font-size: 0.79rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .log-item.sev-watch { border-left-color: var(--watch); }
+    .log-item.sev-danger { border-left-color: var(--danger); }
+    .log-item.sev-ok { border-left-color: var(--healthy); }
+
+    .log-meta {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    /* Data Source & Model Evaluation Bar / Modal */
+    .tools-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+    }
+
+    .tools-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .select-input {
+      background: rgba(3, 21, 30, 0.75);
+      color: var(--text-primary);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      font-family: inherit;
+      font-size: 0.8rem;
+    }
+
+    dialog.modal {
+      background: rgba(6, 33, 44, 0.96);
+      color: var(--text-primary);
+      border: 1px solid var(--glass-border-strong);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      max-width: 720px;
+      width: calc(100% - 32px);
+      padding: 22px;
+    }
+
+    dialog.modal::backdrop {
+      background: rgba(2, 12, 18, 0.72);
+      backdrop-filter: blur(4px);
+    }
+
+    .eval-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: 0.84rem;
+    }
+
+    .eval-table th, .eval-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid rgba(103, 232, 249, 0.14);
+      text-align: left;
+    }
+
+    .eval-table th {
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .eval-table td.num {
+      font-family: var(--font-mono);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Responsive */
+    @media (max-width: 1080px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 780px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+      .app-shell {
+        padding: 14px 12px 28px;
+      }
+      .topbar {
+        padding: 12px 14px;
+      }
+      .chart-wrap {
+        height: 190px;
+      }
+    }
+
+    /* Reduced Motion */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+      }
+      .aerator-stage.is-on .impeller-svg,
+      .aerator-stage.is-on .bubble,
+      .aerator-stage.is-on .water-surface,
+      .live-dot {
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to dashboard</a>
+
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar glass">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M3 13c2.5-3 5-3 7.5 0s5 3 7.5 0 3-1.5 3-1.5" stroke="#22d3ee" stroke-width="2.1" stroke-linecap="round"/>
+            <path d="M3 17.5c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 3-1.2 3-1.2" stroke="#34d399" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
+            <circle cx="16.5" cy="7" r="2.5" stroke="#22d3ee" stroke-width="1.8"/>
+          </svg>
+        </div>
+        <div>
+          <h1>
+            PondPulse
+            <span id="overall-badge" class="badge badge-healthy" aria-live="polite">
+              <span class="badge-dot" aria-hidden="true"></span>
+              <span>Healthy</span>
+            </span>
+          </h1>
+          <p class="brand-sub">Pond #1 (Tilapia Intensive) &middot; 30-min telemetry &middot; 6-hour seasonal-drift forecast</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="sim-clock" aria-label="Simulated pond time">
+          <span id="live-dot" class="live-dot" aria-hidden="true"></span>
+          <span id="sim-time-label">--</span>
+        </div>
+
+        <div class="speed-group" role="group" aria-label="Simulation speed control">
+          <button type="button" class="btn-ghost" data-speed="0" aria-pressed="false" title="Pause simulation">Pause</button>
+          <button type="button" class="btn-ghost" data-speed="1" aria-pressed="true" title="1 step every 2 seconds">1x</button>
+          <button type="button" class="btn-ghost" data-speed="4" aria-pressed="false" title="4x speed">4x</button>
+          <button type="button" class="btn-ghost" data-speed="12" aria-pressed="false" title="12x speed">12x</button>
+        </div>
+
+        <button type="button" id="btn-step" class="btn" title="Advance one 30-minute step">+30m</button>
+        <button type="button" id="btn-sag" class="btn btn-warn" title="Simulate a pre-dawn oxygen sag to test auto-aeration">Test DO Sag</button>
+        <button type="button" id="btn-reset" class="btn" title="Regenerate 3 days of starting history">Reset</button>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- KPI Cards -->
+      <section class="kpi-grid" aria-label="Current pond water quality metrics">
+        <!-- Dissolved Oxygen -->
+        <article class="kpi-card glass kpi-do">
+          <div class="kpi-head">
+            <span class="kpi-label">
+              <span class="kpi-swatch" style="background: var(--cyan);" aria-hidden="true"></span>
+              Dissolved Oxygen (DO)
+            </span>
+            <span id="kpi-do-badge" class="badge badge-healthy"><span class="badge-dot" aria-hidden="true"></span><span>Healthy</span></span>
+          </div>
+          <div class="kpi-main">
+            <div>
+              <span id="kpi-do-val" class="kpi-value">--</span><span class="kpi-unit">mg/L</span>
+            </div>
+            <div id="kpi-do-delta" class="kpi-delta">--</div>
+          </div>
+          <div class="kpi-foot">
+            <span>3h Forecast Min: <strong id="kpi-do-fc3">--</strong></span>
+            <span>Watch &lt; 5 &middot; Danger &lt; 4</span>
+          </div>
+        </article>
+
+        <!-- pH -->
+        <article class="kpi-card glass kpi-ph">
+          <div class="kpi-head">
+            <span class="kpi-label">
+              <span class="kpi-swatch" style="background: var(--violet);" aria-hidden="true"></span>
+              Pond pH
+            </span>
+            <span id="kpi-ph-badge" class="badge badge-healthy"><span class="badge-dot" aria-hidden="true"></span><span>Healthy</span></span>
+          </div>
+          <div class="kpi-main">
+            <div>
+              <span id="kpi-ph-val" class="kpi-value">--</span><span class="kpi-unit">pH</span>
+            </div>
+            <div id="kpi-ph-delta" class="kpi-delta">--</div>
+          </div>
+          <div class="kpi-foot">
+            <span>6h Forecast: <strong id="kpi-ph-fc6">--</strong></span>
+            <span>Safe 6.5 &ndash; 9.0</span>
+          </div>
+        </article>
+
+        <!-- Temperature -->
+        <article class="kpi-card glass kpi-temp">
+          <div class="kpi-head">
+            <span class="kpi-label">
+              <span class="kpi-swatch" style="background: var(--amber);" aria-hidden="true"></span>
+              Water Temperature
+            </span>
+            <span id="kpi-temp-badge" class="badge badge-healthy"><span class="badge-dot" aria-hidden="true"></span><span>Healthy</span></span>
+          </div>
+          <div class="kpi-main">
+            <div>
+              <span id="kpi-temp-val" class="kpi-value">--</span><span class="kpi-unit">&deg;C</span>
+            </div>
+            <div id="kpi-temp-delta" class="kpi-delta">--</div>
+          </div>
+          <div class="kpi-foot">
+            <span>6h Forecast: <strong id="kpi-temp-fc6">--</strong></span>
+            <span>Safe 24 &ndash; 32 &deg;C</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- Charts + Aerator / Event Log -->
+      <section class="main-grid" aria-label="Telemetry charts and aerator controls">
+        <div class="charts-col">
+          <!-- DO Chart -->
+          <article class="chart-card glass">
+            <div class="chart-header">
+              <div class="chart-title-wrap">
+                <h2 class="chart-title">Dissolved Oxygen &amp; 6h Forecast</h2>
+              </div>
+              <div class="chart-legend" aria-hidden="true">
+                <span class="legend-item"><span class="legend-line" style="background: var(--cyan);"></span>Observed (48h)</span>
+                <span class="legend-item"><span class="legend-dashed" style="color: var(--cyan);"></span>Forecast (6h)</span>
+                <span class="legend-item"><span class="legend-band" style="background: rgba(34, 211, 238, 0.22);"></span>95% CI Band</span>
+                <span class="legend-item"><span class="legend-dashed" style="color: var(--watch);"></span>Watch 5.0</span>
+                <span class="legend-item"><span class="legend-dashed" style="color: var(--danger);"></span>Danger 4.0</span>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <svg id="chart-do" class="chart-svg" role="img" aria-label="Dissolved oxygen history and 6-hour forecast chart"></svg>
+              <div id="tooltip-do" class="chart-tooltip" aria-hidden="true"></div>
+            </div>
+          </article>
+
+          <!-- pH Chart -->
+          <article class="chart-card glass">
+            <div class="chart-header">
+              <div class="chart-title-wrap">
+                <h2 class="chart-title">pH &amp; 6h Forecast</h2>
+              </div>
+              <div class="chart-legend" aria-hidden="true">
+                <span class="legend-item"><span class="legend-line" style="background: var(--violet);"></span>Observed</span>
+                <span class="legend-item"><span class="legend-dashed" style="color: var(--violet);"></span>Forecast</span>
+                <span class="legend-item"><span class="legend-band" style="background: rgba(167, 139, 250, 0.22);"></span>95% CI Band</span>
+                <span class="legend-item"><span class="legend-dashed" style="color: var(--danger);"></span>Safe 6.5 / 9.0</span>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <svg id="chart-ph" class="chart-svg" role="img" aria-label="Pond pH history and 6-hour forecast chart"></svg>
+              <div id="tooltip-ph" class="chart-tooltip" aria-hidden="true"></div>
+            </div>
+          </article>
+
+          <!-- Temperature Chart -->
+          <article class="chart-card glass">
+            <div class="chart-header">
+              <div class="chart-title-wrap">
+                <h2 class="chart-title">Water Temperature &amp; 6h Forecast</h2>
+              </div>
+              <div class="chart-legend" aria-hidden="true">
+                <span class="legend-item"><span class="legend-line" style="background: var(--amber);"></span>Observed</span>
+                <span class="legend-item"><span class="legend-dashed" style="color: var(--amber);"></span>Forecast</span>
+                <span class="legend-item"><span class="legend-band" style="background: rgba(251, 191, 36, 0.22);"></span>95% CI Band</span>
+                <span class="legend-item"><span class="legend-dashed" style="color: var(--danger);"></span>Safe 24 / 32 &deg;C</span>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <svg id="chart-temp" class="chart-svg" role="img" aria-label="Water temperature history and 6-hour forecast chart"></svg>
+              <div id="tooltip-temp" class="chart-tooltip" aria-hidden="true"></div>
+            </div>
+          </article>
+        </div>
+
+        <!-- Right Side Column -->
+        <aside class="side-col" aria-label="Aerator control and event log">
+          <!-- Aerator Panel -->
+          <section class="aerator-card glass" aria-labelledby="aerator-heading">
+            <div class="section-head">
+              <h2 id="aerator-heading" class="section-title">Paddlewheel Aerator (1.5 kW)</h2>
+              <span id="aerator-state-badge" class="badge badge-healthy" aria-live="polite">
+                <span class="badge-dot" aria-hidden="true"></span>
+                <span>OFF</span>
+              </span>
+            </div>
+
+            <div id="aerator-stage" class="aerator-stage" aria-hidden="true">
+              <div class="water-surface"></div>
+              <div class="bubbles-layer" id="bubbles-layer"></div>
+              <div class="impeller-housing">
+                <svg class="impeller-svg" viewBox="0 0 64 64" fill="none">
+                  <circle cx="32" cy="32" r="6" fill="currentColor"/>
+                  <path d="M32 6c5 0 8 7 6 16-1 4-3 7-6 7s-5-3-6-7C24 13 27 6 32 6Z" fill="currentColor" opacity="0.9"/>
+                  <path d="M58 32c0 5-7 8-16 6-4-1-7-3-7-6s3-5 7-6c9-2 16 1 16 6Z" fill="currentColor" opacity="0.9"/>
+                  <path d="M32 58c-5 0-8-7-6-16 1-4 3-7 6-7s5 3 6 7c2 9-1 16-6 16Z" fill="currentColor" opacity="0.9"/>
+                  <path d="M6 32c0-5 7-8 16-6 4 1 7 3 7 6s-3 5-7 6c-9 2-16-1-16-6Z" fill="currentColor" opacity="0.9"/>
+                </svg>
+              </div>
+              <div class="stage-overlay-label">
+                <span id="aerator-reason">Standby &mdash; DO within target</span>
+                <span id="aerator-boost">+0.00 mg/L/hr</span>
+              </div>
+            </div>
+
+            <!-- Auto / Manual Mode -->
+            <div class="control-row">
+              <div>
+                <div class="control-label">Control Mode</div>
+                <div class="control-sub">Auto uses current &amp; 3h forecast DO</div>
+              </div>
+              <div class="segmented" role="radiogroup" aria-label="Aerator control mode">
+                <button type="button" id="mode-auto" role="radio" aria-checked="true">Auto</button>
+                <button type="button" id="mode-manual" role="radio" aria-checked="false">Manual</button>
+              </div>
+            </div>
+
+            <!-- Manual Switch -->
+            <div class="control-row">
+              <div>
+                <div class="control-label">Manual Power Switch</div>
+                <div id="manual-hint" class="control-sub">Switch to Manual to override</div>
+              </div>
+              <button
+                type="button"
+                id="manual-power-switch"
+                class="switch-btn"
+                role="switch"
+                aria-checked="false"
+                aria-label="Manual aerator power switch"
+                disabled
+              >
+                <span class="switch-thumb"></span>
+              </button>
+            </div>
+
+            <!-- DO Threshold Slider -->
+            <div class="slider-wrap">
+              <div class="slider-top">
+                <label for="do-threshold-slider">Auto-ON DO Threshold (hysteresis +0.6 mg/L)</label>
+                <output id="do-threshold-output" for="do-threshold-slider">5.0 mg/L</output>
+              </div>
+              <input
+                id="do-threshold-slider"
+                type="range"
+                min="4.0"
+                max="6.5"
+                step="0.1"
+                value="5.0"
+              />
+            </div>
+
+            <!-- Runtime & Energy Stats -->
+            <div class="stats-mini-grid">
+              <div class="stat-box">
+                <div class="stat-box-label">Runtime</div>
+                <div id="stat-runtime" class="stat-box-val">0.0 h</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-box-label">Energy</div>
+                <div id="stat-kwh" class="stat-box-val">0.00 kWh</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-box-label">Duty Cycle</div>
+                <div id="stat-duty" class="stat-box-val">0%</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Event Log -->
+          <section class="log-card glass" aria-labelledby="log-heading">
+            <div class="section-head">
+              <h2 id="log-heading" class="section-title">Aerator &amp; Alert Event Log</h2>
+              <button type="button" id="btn-clear-log" class="btn-ghost" style="font-size: 0.75rem;">Clear</button>
+            </div>
+            <ul id="event-log-list" class="log-list" aria-live="polite"></ul>
+          </section>
+        </aside>
+      </section>
+
+      <!-- Bottom Utility Bar: Sensor Source, CSV Upload, Model Evaluation -->
+      <section class="tools-bar glass" aria-label="Sensor integration and model evaluation">
+        <div class="tools-group">
+          <label for="source-select" class="control-label" style="font-size: 0.82rem;">Data Source:</label>
+          <select id="source-select" class="select-input">
+            <option value="sim">Simulated Pond Stream (30m)</option>
+            <option value="csv">Uploaded CSV File</option>
+          </select>
+
+          <button type="button" id="btn-import-csv" class="btn">Import CSV</button>
+          <input id="csv-upload-input" type="file" accept=".csv,text/csv" class="sr-only" />
+
+          <button type="button" id="btn-export-csv" class="btn">Export CSV</button>
+        </div>
+
+        <div class="tools-group">
+          <span style="font-size: 0.78rem; color: var(--text-secondary);">
+            Forecaster: <strong style="color: var(--text-primary);">Seasonal (24h) + Decaying Drift</strong>
+          </span>
+          <button type="button" id="btn-eval-modal" class="btn btn-accent">Model Evaluation (MAE / RMSE)</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Model Evaluation Dialog -->
+  <dialog id="eval-dialog" class="modal" aria-labelledby="eval-dialog-title">
+    <div class="section-head">
+      <h2 id="eval-dialog-title" class="section-title">6-Hour Forecast Backtest Evaluation</h2>
+      <button type="button" id="btn-close-eval" class="btn">Close</button>
+    </div>
+    <p style="color: var(--text-secondary); font-size: 0.84rem; margin: 8px 0 0;">
+      Rolling walk-forward validation over the trailing 24 hours (48 origins &times; 6h horizon, 30-minute steps).
+      Compares the active <code>SeasonalDecayForecastModel</code> against a naive persistence baseline.
+    </p>
+    <table class="eval-table">
+      <thead>
+        <tr>
+          <th>Metric</th>
+          <th>Seasonal+Drift MAE</th>
+          <th>Seasonal+Drift RMSE</th>
+          <th>Persistence MAE</th>
+          <th>Skill Gain</th>
+        </tr>
+      </thead>
+      <tbody id="eval-tbody"></tbody>
+    </table>
+  </dialog>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ======================================================================
+       * 1. THRESHOLDS & STATUS EVALUATION
+       * ====================================================================*/
+      const THRESHOLDS = {
+        do: { dangerBelow: 4.0, watchBelow: 5.0 },
+        ph: { minSafe: 6.5, maxSafe: 9.0, watchMargin: 0.25 },
+        temp: { minSafe: 24.0, maxSafe: 32.0, watchMargin: 1.0 }
+      };
+
+      function evaluateMetricStatus(metric, value) {
+        if (metric === "do") {
+          if (value < THRESHOLDS.do.dangerBelow) return "danger";
+          if (value < THRESHOLDS.do.watchBelow) return "watch";
+          return "healthy";
+        }
+        if (metric === "ph") {
+          const { minSafe, maxSafe, watchMargin } = THRESHOLDS.ph;
+          if (value < minSafe || value > maxSafe) return "danger";
+          if (value < minSafe + watchMargin || value > maxSafe - watchMargin) return "watch";
+          return "healthy";
+        }
+        if (metric === "temp") {
+          const { minSafe, maxSafe, watchMargin } = THRESHOLDS.temp;
+          if (value < minSafe || value > maxSafe) return "danger";
+          if (value < minSafe + watchMargin || value > maxSafe - watchMargin) return "watch";
+          return "healthy";
+        }
+        return "healthy";
+      }
+
+      function worstStatus(statuses) {
+        if (statuses.includes("danger")) return "danger";
+        if (statuses.includes("watch")) return "watch";
+        return "healthy";
+      }
+
+      function formatStatusLabel(status) {
+        if (status === "danger") return "Danger";
+        if (status === "watch") return "Watch";
+        return "Healthy";
+      }
+
+      /* ======================================================================
+       * 2. SENSOR SOURCE ABSTRACTION (Pluggable for CSV / MQTT / Serial / API)
+       * ====================================================================*/
+      const STEP_MS = 30 * 60 * 1000; // 30 simulated minutes
+      const SLOTS_PER_DAY = 48;
+      const HISTORY_DAYS = 3;
+      const HISTORY_POINTS = HISTORY_DAYS * SLOTS_PER_DAY; // 144 points
+
+      function gaussianRandom(std = 1) {
+        let u = 0, v = 0;
+        while (u === 0) u = Math.random();
+        while (v === 0) v = Math.random();
+        return std * Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+      }
+
+      function clamp(val, min, max) {
+        return Math.min(max, Math.max(min, val));
+      }
+
+      function roundToStep(date) {
+        const ms = date.getTime();
+        return new Date(Math.floor(ms / STEP_MS) * STEP_MS);
+      }
+
+      /**
+       * Base contract for any sensor stream provider:
+       * - getInitialHistory() -> Reading[]
+       * - nextReading(prevReading, context) -> Reading
+       * Reading shape: { timestamp: number (ms), do: number, ph: number, temp: number, aeratorOn?: boolean }
+       */
+      class SimulatedPondSensorSource {
+        constructor() {
+          this.sagOffset = 0; // allows testing sudden oxygen drop
+        }
+
+        triggerDoSag(amount = -1.9) {
+          this.sagOffset = amount;
+        }
+
+        _diurnalTargets(tsMs) {
+          const d = new Date(tsMs);
+          const hour = d.getHours() + d.getMinutes() / 60;
+          // Water temp peaks ~15:00 (29.8 C), cools ~04:30 (26.0 C)
+          const tempBase = 27.9 + 1.9 * Math.sin(((hour - 9.0) / 24) * 2 * Math.PI);
+          // Photosynthetic DO peaks ~15:30 (~7.8), sags pre-dawn ~05:00 (~4.15)
+          const doBase = 5.95 + 1.85 * Math.sin(((hour - 9.5) / 24) * 2 * Math.PI);
+          // pH rises slightly in afternoon from CO2 uptake, dips pre-dawn
+          const phBase = 7.65 + 0.42 * Math.sin(((hour - 9.5) / 24) * 2 * Math.PI);
+          return { tempBase, doBase, phBase };
+        }
+
+        getInitialHistory(endDate = roundToStep(new Date())) {
+          const endMs = endDate.getTime();
+          const startMs = endMs - (HISTORY_POINTS - 1) * STEP_MS;
+          const readings = [];
+          let doDrift = 0;
+          let phDrift = 0;
+          let tempDrift = 0;
+          let prevDo = 6.2;
+
+          for (let i = 0; i < HISTORY_POINTS; i++) {
+            const ts = startMs + i * STEP_MS;
+            const { tempBase, doBase, phBase } = this._diurnalTargets(ts);
+
+            tempDrift = 0.92 * tempDrift + gaussianRandom(0.11);
+            phDrift = 0.88 * phDrift + gaussianRandom(0.035);
+            doDrift = 0.86 * doDrift + gaussianRandom(0.14);
+
+            const temp = clamp(tempBase + tempDrift + gaussianRandom(0.07), 20, 36);
+            const ph = clamp(phBase + phDrift + gaussianRandom(0.025), 5.8, 9.6);
+
+            // Simulate historical auto-aerator keeping DO from crashing < 4.0
+            const rawDoTarget = doBase + doDrift + gaussianRandom(0.09);
+            let simAerator = prevDo < 4.9;
+            const satDo = 14.6 - 0.38 * temp + 0.004 * temp * temp;
+            const aerationBoost = simAerator ? 0.55 * Math.max(0, (satDo - prevDo) / 4.0) : 0;
+            const doVal = clamp(0.45 * prevDo + 0.55 * rawDoTarget + aerationBoost, 2.2, 12.0);
+            prevDo = doVal;
+
+            readings.push({
+              timestamp: ts,
+              do: Number(doVal.toFixed(2)),
+              ph: Number(ph.toFixed(2)),
+              temp: Number(temp.toFixed(2)),
+              aeratorOn: simAerator
+            });
+          }
+          return readings;
+        }
+
+        nextReading(prev, { aeratorOn }) {
+          const ts = prev.timestamp + STEP_MS;
+          const { tempBase, doBase, phBase } = this._diurnalTargets(ts);
+
+          // Temperature & pH evolve smoothly around diurnal pattern + noise
+          const temp = clamp(
+            0.65 * prev.temp + 0.35 * tempBase + gaussianRandom(0.14),
+            20,
+            36
+          );
+          const ph = clamp(
+            0.62 * prev.ph + 0.38 * phBase + gaussianRandom(0.04),
+            5.8,
+            9.6
+          );
+
+          // DO saturation decreases at warmer temperatures
+          const satDo = 14.6 - 0.38 * temp + 0.004 * temp * temp;
+          // Natural drift pulls gently toward diurnal curve
+          const naturalStep = 0.32 * (doBase - prev.do) + gaussianRandom(0.12);
+          // Aerator transfers oxygen proportional to saturation deficit
+          const aeratorGain = aeratorOn ? 0.62 * Math.max(0.25, (satDo - prev.do) / 3.8) : 0;
+          const sag = this.sagOffset;
+          this.sagOffset *= 0.25;
+          if (Math.abs(this.sagOffset) < 0.05) this.sagOffset = 0;
+
+          const nextDo = clamp(prev.do + naturalStep + aeratorGain + sag, 1.5, 13.0);
+
+          return {
+            timestamp: ts,
+            do: Number(nextDo.toFixed(2)),
+            ph: Number(ph.toFixed(2)),
+            temp: Number(temp.toFixed(2)),
+            aeratorOn
+          };
+        }
+      }
+
+      class CsvPondSensorSource {
+        constructor(readings) {
+          this.allReadings = readings;
+          this.cursor = Math.min(readings.length, HISTORY_POINTS);
+        }
+
+        getInitialHistory() {
+          return this.allReadings.slice(0, this.cursor);
+        }
+
+        nextReading(prev, { aeratorOn }) {
+          if (this.cursor < this.allReadings.length) {
+            const row = this.allReadings[this.cursor++];
+            return { ...row, aeratorOn };
+          }
+          // Loop gracefully or extrapolate timestamp if CSV ends
+          const fallback = new SimulatedPondSensorSource();
+          return fallback.nextReading(prev, { aeratorOn });
+        }
+      }
+
+      /* ======================================================================
+       * 3. PLUGGABLE FORECAST MODEL (Seasonal 24h + Decaying Drift)
+       *    Replaceable by ARIMA / Prophet / LSTM via identical predict() API
+       * ====================================================================*/
+      class SeasonalDecayForecastModel {
+        constructor({ decaySteps = 6, horizonSteps = 12 } = {}) {
+          this.name = "SeasonalDecayForecastModel";
+          this.decaySteps = decaySteps;
+          this.horizonSteps = horizonSteps;
+        }
+
+        _slotOf(timestampMs) {
+          const d = new Date(timestampMs);
+          return d.getHours() * 2 + (d.getMinutes() >= 30 ? 1 : 0);
+        }
+
+        _computeSeasonalProfile(history, metric) {
+          const sums = new Array(SLOTS_PER_DAY).fill(0);
+          const counts = new Array(SLOTS_PER_DAY).fill(0);
+
+          for (const row of history) {
+            const slot = this._slotOf(row.timestamp);
+            sums[slot] += row[metric];
+            counts[slot] += 1;
+          }
+
+          const globalMean = history.reduce((acc, r) => acc + r[metric], 0) / Math.max(1, history.length);
+          const raw = sums.map((s, idx) => (counts[idx] > 0 ? s / counts[idx] : globalMean));
+
+          // Circular 3-point smoothing to prevent single-slot noise spikes
+          return raw.map((_, idx) => {
+            const prev = raw[(idx - 1 + SLOTS_PER_DAY) % SLOTS_PER_DAY];
+            const curr = raw[idx];
+            const next = raw[(idx + 1) % SLOTS_PER_DAY];
+            return 0.25 * prev + 0.5 * curr + 0.25 * next;
+          });
+        }
+
+        predictMetric(history, metric, horizonSteps = this.horizonSteps) {
+          if (!history.length) return [];
+          const seasonal = this._computeSeasonalProfile(history, metric);
+          const latest = history[history.length - 1];
+
+          // Residual standard deviation across history
+          let sqErr = 0;
+          for (const row of history) {
+            const err = row[metric] - seasonal[this._slotOf(row.timestamp)];
+            sqErr += err * err;
+          }
+          const sigmaRes = Math.max(0.06, Math.sqrt(sqErr / Math.max(1, history.length)));
+
+          // Blend last 2 residuals so transient sensor jitter doesn't over-shift the forecast
+          const r0 = latest[metric] - seasonal[this._slotOf(latest.timestamp)];
+          const prev = history.length > 1 ? history[history.length - 2] : latest;
+          const r1 = prev[metric] - seasonal[this._slotOf(prev.timestamp)];
+          const d0 = 0.72 * r0 + 0.28 * r1;
+
+          const points = [];
+          for (let h = 1; h <= horizonSteps; h++) {
+            const ts = latest.timestamp + h * STEP_MS;
+            const slot = this._slotOf(ts);
+            const drift = d0 * Math.exp(-h / this.decaySteps);
+            const mean = seasonal[slot] + drift;
+
+            // 95% confidence band widening with square root of horizon
+            const halfWidth = 1.96 * sigmaRes * Math.sqrt(0.28 + 0.14 * h);
+            points.push({
+              timestamp: ts,
+              mean: Number(mean.toFixed(2)),
+              lower: Number((mean - halfWidth).toFixed(2)),
+              upper: Number((mean + halfWidth).toFixed(2))
+            });
+          }
+          return points;
+        }
+
+        predictAll(history, horizonSteps = this.horizonSteps) {
+          return {
+            do: this.predictMetric(history, "do", horizonSteps),
+            ph: this.predictMetric(history, "ph", horizonSteps),
+            temp: this.predictMetric(history, "temp", horizonSteps)
+          };
+        }
+      }
+
+      /**
+       * Rolling-origin walk-forward evaluation for MAE & RMSE
+       */
+      function evaluateForecastModel(history, model) {
+        const metrics = ["do", "ph", "temp"];
+        const horizon = 12; // 6h
+        const evalWindow = Math.min(48, Math.max(12, history.length - SLOTS_PER_DAY - horizon));
+        const startIdx = history.length - evalWindow - horizon;
+        const results = {};
+
+        for (const m of metrics) {
+          let sumAbs = 0;
+          let sumSq = 0;
+          let baseAbs = 0;
+          let n = 0;
+
+          for (let i = Math.max(SLOTS_PER_DAY, startIdx); i < history.length - horizon; i++) {
+            const trainSlice = history.slice(0, i + 1);
+            const preds = model.predictMetric(trainSlice, m, horizon);
+            const persistVal = trainSlice[trainSlice.length - 1][m];
+
+            for (let h = 0; h < horizon; h++) {
+              const actual = history[i + 1 + h][m];
+              const err = actual - preds[h].mean;
+              sumAbs += Math.abs(err);
+              sumSq += err * err;
+              baseAbs += Math.abs(actual - persistVal);
+              n++;
+            }
+          }
+
+          const mae = n ? sumAbs / n : 0;
+          const rmse = n ? Math.sqrt(sumSq / n) : 0;
+          const baseMae = n ? baseAbs / n : 0;
+          const skill = baseMae > 0 ? ((baseMae - mae) / baseMae) * 100 : 0;
+
+          results[m] = { mae, rmse, baseMae, skill };
+        }
+        return results;
+      }
+
+      /* ======================================================================
+       * 4. AERATOR CONTROLLER (Auto with 3h Lookahead + Hysteresis / Manual)
+       * ====================================================================*/
+      class AeratorController {
+        constructor({ motorKw = 1.5, hysteresis = 0.6 } = {}) {
+          this.mode = "auto"; // "auto" | "manual"
+          this.isOn = false;
+          this.manualOn = false;
+          this.threshold = 5.0; // mg/L
+          this.hysteresis = hysteresis;
+          this.motorKw = motorKw;
+          this.totalSteps = 0;
+          this.onSteps = 0;
+          this.reason = "Standby — DO within target";
+        }
+
+        evaluate(currentDo, doForecast) {
+          const next3h = doForecast.slice(0, 6); // 6 steps * 30m = 3 hours
+          const min3hDo = next3h.length ? Math.min(...next3h.map((p) => p.mean)) : currentDo;
+          const prevOn = this.isOn;
+
+          if (this.mode === "manual") {
+            this.isOn = this.manualOn;
+            this.reason = this.isOn ? "Manual ON override" : "Manual OFF override";
+          } else {
+            const offCutoff = this.threshold + this.hysteresis;
+            if (!this.isOn) {
+              if (currentDo < this.threshold || min3hDo < this.threshold) {
+                this.isOn = true;
+                this.reason = currentDo < this.threshold
+                  ? `Auto ON — current DO (${currentDo.toFixed(2)}) < ${this.threshold.toFixed(1)}`
+                  : `Auto ON — 3h forecast (${min3hDo.toFixed(2)}) < ${this.threshold.toFixed(1)}`;
+              } else {
+                this.reason = `Standby — 3h min ${min3hDo.toFixed(2)} mg/L`;
+              }
+            } else {
+              if (currentDo >= offCutoff && min3hDo >= offCutoff) {
+                this.isOn = false;
+                this.reason = `Auto OFF — recovered ≥ ${offCutoff.toFixed(1)} mg/L`;
+              } else {
+                this.reason = `Auto ON — holding until ≥ ${offCutoff.toFixed(1)} mg/L`;
+              }
+            }
+          }
+
+          return {
+            changed: prevOn !== this.isOn,
+            isOn: this.isOn,
+            min3hDo,
+            reason: this.reason
+          };
+        }
+
+        recordStep() {
+          this.totalSteps += 1;
+          if (this.isOn) this.onSteps += 1;
+        }
+
+        getStats() {
+          const runtimeHours = this.onSteps * 0.5;
+          const kwh = runtimeHours * this.motorKw;
+          const dutyPct = this.totalSteps > 0 ? (this.onSteps / this.totalSteps) * 100 : 0;
+          return { runtimeHours, kwh, dutyPct };
+        }
+
+        resetStats() {
+          this.totalSteps = 0;
+          this.onSteps = 0;
+          this.isOn = false;
+        }
+      }
+
+      /* ======================================================================
+       * 5. SVG CHART RENDERER (Observed + Dashed Forecast + Widening CI + Thresholds)
+       * ====================================================================*/
+      const SVG_NS = "http://www.w3.org/2000/svg";
+
+      function svgEl(tag, attrs = {}) {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          el.setAttribute(k, String(v));
+        }
+        return el;
+      }
+
+      function formatTimeShort(ts) {
+        const d = new Date(ts);
+        return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+      }
+
+      function formatDateTime(ts) {
+        const d = new Date(ts);
+        return d.toLocaleString([], {
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        });
+      }
+
+      function renderMetricChart({ svgId, tooltipId, history, forecast, metric, color, yMin, yMax, unit, thresholdLines }) {
+        const svg = document.getElementById(svgId);
+        const tooltip = document.getElementById(tooltipId);
+        if (!svg) return;
+
+        // Show trailing 48h (96 points) + 6h forecast (12 points) so curves are crisp and readable
+        const obsWindow = history.slice(-96);
+        const totalPoints = obsWindow.length + forecast.length;
+        if (obsWindow.length < 2) return;
+
+        const W = 760;
+        const H = 215;
+        const pad = { top: 14, right: 16, bottom: 26, left: 42 };
+        const plotW = W - pad.left - pad.right;
+        const plotH = H - pad.top - pad.bottom;
+
+        svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+        svg.innerHTML = "";
+
+        // Compute dynamic safe bounds encompassing thresholds, obs, and CI
+        let minVal = yMin;
+        let maxVal = yMax;
+        for (const r of obsWindow) {
+          minVal = Math.min(minVal, r[metric] - 0.3);
+          maxVal = Math.max(maxVal, r[metric] + 0.3);
+        }
+        for (const f of forecast) {
+          minVal = Math.min(minVal, f.lower - 0.2);
+          maxVal = Math.max(maxVal, f.upper + 0.2);
+        }
+
+        const xAt = (idx) => pad.left + (idx / Math.max(1, totalPoints - 1)) * plotW;
+        const yAt = (val) => pad.top + ((maxVal - val) / Math.max(0.001, maxVal - minVal)) * plotH;
+
+        // Subtle horizontal grid + Y labels
+        const gridSteps = 4;
+        for (let i = 0; i <= gridSteps; i++) {
+          const val = minVal + ((maxVal - minVal) * i) / gridSteps;
+          const y = yAt(val);
+          svg.appendChild(svgEl("line", {
+            x1: pad.left, y1: y, x2: W - pad.right, y2: y,
+            stroke: "rgba(165, 203, 214, 0.12)", "stroke-width": 1
+          }));
+          const txt = svgEl("text", {
+            x: pad.left - 8, y: y + 4,
+            fill: "#85b3c2", "font-size": 11, "text-anchor": "end",
+            "font-family": "var(--font-mono)"
+          });
+          txt.textContent = val.toFixed(metric === "temp" ? 1 : 1);
+          svg.appendChild(txt);
+        }
+
+        // Forecast divider ("Now")
+        const nowX = xAt(obsWindow.length - 1);
+        svg.appendChild(svgEl("rect", {
+          x: nowX, y: pad.top, width: W - pad.right - nowX, height: plotH,
+          fill: "rgba(34, 211, 238, 0.04)"
+        }));
+        svg.appendChild(svgEl("line", {
+          x1: nowX, y1: pad.top, x2: nowX, y2: H - pad.bottom,
+          stroke: "rgba(236, 254, 255, 0.28)", "stroke-dasharray": "3 3", "stroke-width": 1
+        }));
+        const nowLabel = svgEl("text", {
+          x: nowX + 5, y: pad.top + 11,
+          fill: "#a5cbd6", "font-size": 10, "font-family": "var(--font-mono)"
+        });
+        nowLabel.textContent = "NOW → +6h";
+        svg.appendChild(nowLabel);
+
+        // Threshold horizontal lines
+        for (const t of thresholdLines) {
+          const ty = yAt(t.value);
+          if (ty >= pad.top && ty <= H - pad.bottom) {
+            svg.appendChild(svgEl("line", {
+              x1: pad.left, y1: ty, x2: W - pad.right, y2: ty,
+              stroke: t.color, "stroke-width": 1.3, "stroke-dasharray": "5 4", opacity: 0.85
+            }));
+            const lbl = svgEl("text", {
+              x: W - pad.right - 4, y: ty - 4,
+              fill: t.color, "font-size": 10, "text-anchor": "end",
+              "font-family": "var(--font-mono)"
+            });
+            lbl.textContent = t.label;
+            svg.appendChild(lbl);
+          }
+        }
+
+        // Uncertainty Band Polygon (anchored at last observed point)
+        if (forecast.length > 0) {
+          const lastObs = obsWindow[obsWindow.length - 1];
+          const upperPts = [`${nowX.toFixed(1)},${yAt(lastObs[metric]).toFixed(1)}`];
+          const lowerPts = [];
+          forecast.forEach((f, idx) => {
+            const fx = xAt(obsWindow.length + idx);
+            upperPts.push(`${fx.toFixed(1)},${yAt(f.upper).toFixed(1)}`);
+            lowerPts.unshift(`${fx.toFixed(1)},${yAt(f.lower).toFixed(1)}`);
+          });
+          lowerPts.push(`${nowX.toFixed(1)},${yAt(lastObs[metric]).toFixed(1)}`);
+          svg.appendChild(svgEl("polygon", {
+            points: upperPts.concat(lowerPts).join(" "),
+            fill: color,
+            opacity: 0.17
+          }));
+        }
+
+        // Observed Polyline
+        const obsPointsStr = obsWindow
+          .map((r, i) => `${xAt(i).toFixed(1)},${yAt(r[metric]).toFixed(1)}`)
+          .join(" ");
+        svg.appendChild(svgEl("polyline", {
+          points: obsPointsStr,
+          fill: "none",
+          stroke: color,
+          "stroke-width": 2.3,
+          "stroke-linejoin": "round",
+          "stroke-linecap": "round"
+        }));
+
+        // Dashed Forecast Polyline
+        if (forecast.length > 0) {
+          const lastObs = obsWindow[obsWindow.length - 1];
+          const fcPts = [
+            `${nowX.toFixed(1)},${yAt(lastObs[metric]).toFixed(1)}`,
+            ...forecast.map((f, idx) => `${xAt(obsWindow.length + idx).toFixed(1)},${yAt(f.mean).toFixed(1)}`)
+          ].join(" ");
+          svg.appendChild(svgEl("polyline", {
+            points: fcPts,
+            fill: "none",
+            stroke: color,
+            "stroke-width": 2.3,
+            "stroke-dasharray": "6 5",
+            "stroke-linecap": "round"
+          }));
+        }
+
+        // Latest observation dot
+        const lastObs = obsWindow[obsWindow.length - 1];
+        svg.appendChild(svgEl("circle", {
+          cx: nowX, cy: yAt(lastObs[metric]), r: 4.2,
+          fill: color, stroke: "#03151e", "stroke-width": 1.8
+        }));
+
+        // X-axis time ticks
+        const combined = [
+          ...obsWindow.map((r) => ({ ts: r.timestamp, isFc: false, val: r[metric] })),
+          ...forecast.map((f) => ({ ts: f.timestamp, isFc: true, val: f.mean, lower: f.lower, upper: f.upper }))
+        ];
+        const tickIndices = [0, Math.floor(obsWindow.length * 0.33), Math.floor(obsWindow.length * 0.66), obsWindow.length - 1, combined.length - 1];
+        for (const ti of tickIndices) {
+          if (ti < 0 || ti >= combined.length) continue;
+          const tx = xAt(ti);
+          const lbl = svgEl("text", {
+            x: tx, y: H - 6,
+            fill: "#85b3c2", "font-size": 10.5,
+            "text-anchor": ti === 0 ? "start" : ti === combined.length - 1 ? "end" : "middle",
+            "font-family": "var(--font-mono)"
+          });
+          lbl.textContent = formatTimeShort(combined[ti].ts);
+          svg.appendChild(lbl);
+        }
+
+        // Hover crosshair + interactive hit overlay
+        const hoverLine = svgEl("line", {
+          x1: 0, y1: pad.top, x2: 0, y2: H - pad.bottom,
+          stroke: "rgba(236, 254, 255, 0.45)", "stroke-width": 1, visibility: "hidden"
+        });
+        const hoverDot = svgEl("circle", {
+          cx: 0, cy: 0, r: 4.5, fill: "#ecfeff", stroke: color, "stroke-width": 2, visibility: "hidden"
+        });
+        svg.appendChild(hoverLine);
+        svg.appendChild(hoverDot);
+
+        const hitRect = svgEl("rect", {
+          x: pad.left, y: pad.top, width: plotW, height: plotH,
+          fill: "transparent", style: "cursor: crosshair;"
+        });
+
+        const showAtClientX = (clientX) => {
+          const rect = svg.getBoundingClientRect();
+          const relX = ((clientX - rect.left) / rect.width) * W;
+          const norm = clamp((relX - pad.left) / plotW, 0, 1);
+          const idx = Math.round(norm * (combined.length - 1));
+          const pt = combined[idx];
+          if (!pt) return;
+
+          const cx = xAt(idx);
+          const cy = yAt(pt.val);
+          hoverLine.setAttribute("x1", cx);
+          hoverLine.setAttribute("x2", cx);
+          hoverLine.setAttribute("visibility", "visible");
+          hoverDot.setAttribute("cx", cx);
+          hoverDot.setAttribute("cy", cy);
+          hoverDot.setAttribute("visibility", "visible");
+
+          tooltip.innerHTML = pt.isFc
+            ? `<div class="tt-time">${formatDateTime(pt.ts)} (Forecast)</div>
+               <div class="tt-row"><span>Mean</span><strong>${pt.val.toFixed(2)} ${unit}</strong></div>
+               <div class="tt-row"><span>95% Band</span><span>${pt.lower.toFixed(2)} &ndash; ${pt.upper.toFixed(2)}</span></div>`
+            : `<div class="tt-time">${formatDateTime(pt.ts)} (Observed)</div>
+               <div class="tt-row"><span>Reading</span><strong>${pt.val.toFixed(2)} ${unit}</strong></div>`;
+
+          const leftPct = (cx / W) * 100;
+          tooltip.style.left = leftPct > 65 ? `calc(${leftPct}% - 185px)` : `calc(${leftPct}% + 12px)`;
+          tooltip.style.top = "14px";
+          tooltip.classList.add("visible");
+        };
+
+        hitRect.addEventListener("mousemove", (e) => showAtClientX(e.clientX));
+        hitRect.addEventListener("mouseleave", () => {
+          hoverLine.setAttribute("visibility", "hidden");
+          hoverDot.setAttribute("visibility", "hidden");
+          tooltip.classList.remove("visible");
+        });
+        svg.appendChild(hitRect);
+      }
+
+      /* ======================================================================
+       * 6. APPLICATION CONTROLLER & DOM BINDING
+       * ====================================================================*/
+      const simSource = new SimulatedPondSensorSource();
+      let activeSource = simSource;
+      const forecaster = new SeasonalDecayForecastModel({ decaySteps: 6, horizonSteps: 12 });
+      const aerator = new AeratorController({ motorKw: 1.5, hysteresis: 0.6 });
+
+      let history = [];
+      let forecast = null;
+      let speedMultiplier = 1;
+      let timerId = null;
+
+      const el = {
+        overallBadge: document.getElementById("overall-badge"),
+        simTimeLabel: document.getElementById("sim-time-label"),
+        liveDot: document.getElementById("live-dot"),
+        speedBtns: Array.from(document.querySelectorAll("[data-speed]")),
+        btnStep: document.getElementById("btn-step"),
+        btnSag: document.getElementById("btn-sag"),
+        btnReset: document.getElementById("btn-reset"),
+
+        kpiDoVal: document.getElementById("kpi-do-val"),
+        kpiDoDelta: document.getElementById("kpi-do-delta"),
+        kpiDoFc3: document.getElementById("kpi-do-fc3"),
+        kpiDoBadge: document.getElementById("kpi-do-badge"),
+
+        kpiPhVal: document.getElementById("kpi-ph-val"),
+        kpiPhDelta: document.getElementById("kpi-ph-delta"),
+        kpiPhFc6: document.getElementById("kpi-ph-fc6"),
+        kpiPhBadge: document.getElementById("kpi-ph-badge"),
+
+        kpiTempVal: document.getElementById("kpi-temp-val"),
+        kpiTempDelta: document.getElementById("kpi-temp-delta"),
+        kpiTempFc6: document.getElementById("kpi-temp-fc6"),
+        kpiTempBadge: document.getElementById("kpi-temp-badge"),
+
+        aeratorStage: document.getElementById("aerator-stage"),
+        aeratorStateBadge: document.getElementById("aerator-state-badge"),
+        aeratorReason: document.getElementById("aerator-reason"),
+        aeratorBoost: document.getElementById("aerator-boost"),
+        bubblesLayer: document.getElementById("bubbles-layer"),
+
+        modeAuto: document.getElementById("mode-auto"),
+        modeManual: document.getElementById("mode-manual"),
+        manualSwitch: document.getElementById("manual-power-switch"),
+        manualHint: document.getElementById("manual-hint"),
+        thresholdSlider: document.getElementById("do-threshold-slider"),
+        thresholdOutput: document.getElementById("do-threshold-output"),
+
+        statRuntime: document.getElementById("stat-runtime"),
+        statKwh: document.getElementById("stat-kwh"),
+        statDuty: document.getElementById("stat-duty"),
+
+        eventLogList: document.getElementById("event-log-list"),
+        btnClearLog: document.getElementById("btn-clear-log"),
+
+        sourceSelect: document.getElementById("source-select"),
+        btnImportCsv: document.getElementById("btn-import-csv"),
+        csvInput: document.getElementById("csv-upload-input"),
+        btnExportCsv: document.getElementById("btn-export-csv"),
+        btnEvalModal: document.getElementById("btn-eval-modal"),
+        evalDialog: document.getElementById("eval-dialog"),
+        btnCloseEval: document.getElementById("btn-close-eval"),
+        evalTbody: document.getElementById("eval-tbody")
+      };
+
+      function buildBubbles() {
+        el.bubblesLayer.innerHTML = "";
+        for (let i = 0; i < 18; i++) {
+          const b = document.createElement("span");
+          b.className = "bubble";
+          const size = 5 + (i % 4) * 3;
+          b.style.width = `${size}px`;
+          b.style.height = `${size}px`;
+          b.style.left = `${10 + ((i * 19) % 80)}%`;
+          b.style.setProperty("--dur", `${1.4 + (i % 5) * 0.35}s`);
+          b.style.setProperty("--delay", `${(i % 7) * 0.25}s`);
+          b.style.setProperty("--drift", `${(i % 2 === 0 ? 1 : -1) * (4 + (i % 10))}px`);
+          el.bubblesLayer.appendChild(b);
+        }
+      }
+
+      function addLog(message, severity = "info", ts = null) {
+        const stamp = ts ? formatDateTime(ts) : formatDateTime(history[history.length - 1]?.timestamp || Date.now());
+        const li = document.createElement("li");
+        li.className = `log-item sev-${severity}`;
+        li.innerHTML = `
+          <div class="log-meta">
+            <span>${stamp}</span>
+            <span>${severity.toUpperCase()}</span>
+          </div>
+          <div>${message}</div>
+        `;
+        el.eventLogList.prepend(li);
+        while (el.eventLogList.children.length > 40) {
+          el.eventLogList.removeChild(el.eventLogList.lastElementChild);
+        }
+      }
+
+      function setBadge(badgeEl, status, customText = null) {
+        badgeEl.className = `badge badge-${status}`;
+        badgeEl.innerHTML = `<span class="badge-dot" aria-hidden="true"></span><span>${customText || formatStatusLabel(status)}</span>`;
+      }
+
+      function formatDelta(curr, prev, unit) {
+        const diff = curr - prev;
+        const sign = diff >= 0 ? "+" : "";
+        return `${sign}${diff.toFixed(2)} ${unit} / 30m`;
+      }
+
+      function renderDashboard() {
+        if (!history.length) return;
+        const latest = history[history.length - 1];
+        const prev = history.length > 1 ? history[history.length - 2] : latest;
+
+        forecast = forecaster.predictAll(history, 12);
+        const aeratorEval = aerator.evaluate(latest.do, forecast.do);
+
+        if (aeratorEval.changed) {
+          addLog(aeratorEval.reason, aeratorEval.isOn ? "watch" : "ok", latest.timestamp);
+        }
+
+        // Statuses
+        const doStatus = evaluateMetricStatus("do", latest.do);
+        const phStatus = evaluateMetricStatus("ph", latest.ph);
+        const tempStatus = evaluateMetricStatus("temp", latest.temp);
+        const overall = worstStatus([doStatus, phStatus, tempStatus]);
+
+        setBadge(el.overallBadge, overall);
+        setBadge(el.kpiDoBadge, doStatus);
+        setBadge(el.kpiPhBadge, phStatus);
+        setBadge(el.kpiTempBadge, tempStatus);
+
+        el.simTimeLabel.textContent = formatDateTime(latest.timestamp);
+
+        // KPI values
+        el.kpiDoVal.textContent = latest.do.toFixed(2);
+        el.kpiDoDelta.textContent = formatDelta(latest.do, prev.do, "mg/L");
+        el.kpiDoFc3.textContent = `${aeratorEval.min3hDo.toFixed(2)} mg/L`;
+
+        el.kpiPhVal.textContent = latest.ph.toFixed(2);
+        el.kpiPhDelta.textContent = formatDelta(latest.ph, prev.ph, "pH");
+        const phEnd = forecast.ph[forecast.ph.length - 1];
+        el.kpiPhFc6.textContent = phEnd ? `${phEnd.mean.toFixed(2)}` : "--";
+
+        el.kpiTempVal.textContent = latest.temp.toFixed(1);
+        el.kpiTempDelta.textContent = formatDelta(latest.temp, prev.temp, "°C");
+        const tempEnd = forecast.temp[forecast.temp.length - 1];
+        el.kpiTempFc6.textContent = tempEnd ? `${tempEnd.mean.toFixed(1)} °C` : "--";
+
+        // Aerator UI
+        el.aeratorStage.classList.toggle("is-on", aerator.isOn);
+        setBadge(el.aeratorStateBadge, aerator.isOn ? "healthy" : "watch", aerator.isOn ? "RUNNING" : "STANDBY");
+        el.aeratorReason.textContent = aerator.reason;
+        el.aeratorBoost.textContent = aerator.isOn ? "+1.10 mg/L/hr O₂" : "+0.00 mg/L/hr";
+
+        const stats = aerator.getStats();
+        el.statRuntime.textContent = `${stats.runtimeHours.toFixed(1)} h`;
+        el.statKwh.textContent = `${stats.kwh.toFixed(2)} kWh`;
+        el.statDuty.textContent = `${Math.round(stats.dutyPct)}%`;
+
+        // Charts
+        renderMetricChart({
+          svgId: "chart-do",
+          tooltipId: "tooltip-do",
+          history,
+          forecast: forecast.do,
+          metric: "do",
+          color: "#22d3ee",
+          yMin: 3.2,
+          yMax: 8.8,
+          unit: "mg/L",
+          thresholdLines: [
+            { value: 5.0, color: "#fbbf24", label: "Watch 5.0" },
+            { value: 4.0, color: "#fb7185", label: "Danger 4.0" }
+          ]
+        });
+
+        renderMetricChart({
+          svgId: "chart-ph",
+          tooltipId: "tooltip-ph",
+          history,
+          forecast: forecast.ph,
+          metric: "ph",
+          color: "#a78bfa",
+          yMin: 6.2,
+          yMax: 9.2,
+          unit: "pH",
+          thresholdLines: [
+            { value: 9.0, color: "#fb7185", label: "Max 9.0" },
+            { value: 6.5, color: "#fb7185", label: "Min 6.5" }
+          ]
+        });
+
+        renderMetricChart({
+          svgId: "chart-temp",
+          tooltipId: "tooltip-temp",
+          history,
+          forecast: forecast.temp,
+          metric: "temp",
+          color: "#fbbf24",
+          yMin: 23.0,
+          yMax: 33.0,
+          unit: "°C",
+          thresholdLines: [
+            { value: 32.0, color: "#fb7185", label: "Max 32°C" },
+            { value: 24.0, color: "#fb7185", label: "Min 24°C" }
+          ]
+        });
+      }
+
+      function stepSimulation() {
+        const prev = history[history.length - 1];
+        const next = activeSource.nextReading(prev, { aeratorOn: aerator.isOn });
+        history.push(next);
+        if (history.length > 288) {
+          history.shift();
+        }
+        aerator.recordStep();
+
+        const doStatus = evaluateMetricStatus("do", next.do);
+        if (doStatus === "danger") {
+          addLog(`ALERT: DO dropped to ${next.do.toFixed(2)} mg/L (Danger < 4.0)`, "danger", next.timestamp);
+        }
+        renderDashboard();
+      }
+
+      function setSpeed(mult) {
+        speedMultiplier = mult;
+        el.speedBtns.forEach((btn) => {
+          btn.setAttribute("aria-pressed", String(Number(btn.dataset.speed) === mult));
+        });
+        el.liveDot.classList.toggle("paused", mult === 0);
+
+        if (timerId) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+        if (mult > 0) {
+          const intervalMs = Math.max(180, Math.round(2000 / mult));
+          timerId = setInterval(stepSimulation, intervalMs);
+        }
+      }
+
+      function resetSimulation() {
+        activeSource = simSource;
+        el.sourceSelect.value = "sim";
+        history = simSource.getInitialHistory();
+        aerator.resetStats();
+        for (const row of history) {
+          aerator.totalSteps += 1;
+          if (row.aeratorOn) aerator.onSteps += 1;
+        }
+        el.eventLogList.innerHTML = "";
+        addLog("Initialized 3-day pond sensor history (144 readings @ 30m).", "ok");
+        renderDashboard();
+      }
+
+      /* ======================================================================
+       * 7. UI EVENT LISTENERS & STRETCH FEATURES (CSV + Model Evaluation)
+       * ====================================================================*/
+      el.speedBtns.forEach((btn) => {
+        btn.addEventListener("click", () => setSpeed(Number(btn.dataset.speed)));
+      });
+
+      el.btnStep.addEventListener("click", stepSimulation);
+
+      el.btnSag.addEventListener("click", () => {
+        simSource.triggerDoSag(-2.0);
+        addLog("Injected simulated pre-dawn oxygen sag (-2.0 mg/L).", "watch");
+        stepSimulation();
+      });
+
+      el.btnReset.addEventListener("click", resetSimulation);
+
+      el.modeAuto.addEventListener("click", () => {
+        aerator.mode = "auto";
+        el.modeAuto.setAttribute("aria-checked", "true");
+        el.modeManual.setAttribute("aria-checked", "false");
+        el.manualSwitch.disabled = true;
+        el.manualHint.textContent = "Switch to Manual to override";
+        addLog("Switched aerator control to Auto mode.", "info");
+        renderDashboard();
+      });
+
+      el.modeManual.addEventListener("click", () => {
+        aerator.mode = "manual";
+        aerator.manualOn = aerator.isOn;
+        el.modeAuto.setAttribute("aria-checked", "false");
+        el.modeManual.setAttribute("aria-checked", "true");
+        el.manualSwitch.disabled = false;
+        el.manualSwitch.setAttribute("aria-checked", String(aerator.manualOn));
+        el.manualHint.textContent = "Manual switch active";
+        addLog("Switched aerator control to Manual mode.", "info");
+        renderDashboard();
+      });
+
+      el.manualSwitch.addEventListener("click", () => {
+        if (aerator.mode !== "manual") return;
+        aerator.manualOn = !aerator.manualOn;
+        el.manualSwitch.setAttribute("aria-checked", String(aerator.manualOn));
+        renderDashboard();
+      });
+
+      el.thresholdSlider.addEventListener("input", (e) => {
+        const val = Number(e.target.value);
+        aerator.threshold = val;
+        el.thresholdOutput.textContent = `${val.toFixed(1)} mg/L`;
+        renderDashboard();
+      });
+
+      el.btnClearLog.addEventListener("click", () => {
+        el.eventLogList.innerHTML = "";
+      });
+
+      // CSV Import
+      el.btnImportCsv.addEventListener("click", () => el.csvInput.click());
+      el.csvInput.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const lines = String(reader.result || "").trim().split(/\r?\n/);
+          const parsed = [];
+          for (let i = 0; i < lines.length; i++) {
+            const cols = lines[i].split(",").map((c) => c.trim());
+            if (cols.length < 4) continue;
+            const ts = isNaN(Number(cols[0])) ? Date.parse(cols[0]) : Number(cols[0]);
+            const doVal = parseFloat(cols[1]);
+            const phVal = parseFloat(cols[2]);
+            const tempVal = parseFloat(cols[3]);
+            if (!Number.isFinite(ts) || !Number.isFinite(doVal) || !Number.isFinite(phVal) || !Number.isFinite(tempVal)) {
+              continue;
+            }
+            parsed.push({ timestamp: ts, do: doVal, ph: phVal, temp: tempVal, aeratorOn: false });
+          }
+          if (parsed.length < 48) {
+            addLog(`CSV import failed: need at least 48 valid rows (got ${parsed.length}).`, "danger");
+            return;
+          }
+          activeSource = new CsvPondSensorSource(parsed);
+          history = activeSource.getInitialHistory();
+          el.sourceSelect.value = "csv";
+          addLog(`Loaded ${parsed.length} readings from CSV (${file.name}).`, "ok");
+          renderDashboard();
+        };
+        reader.readAsText(file);
+        e.target.value = "";
+      });
+
+      el.sourceSelect.addEventListener("change", (e) => {
+        if (e.target.value === "sim") {
+          resetSimulation();
+        }
+      });
+
+      // CSV Export
+      el.btnExportCsv.addEventListener("click", () => {
+        const header = "timestamp_iso,do_mg_l,ph,temp_c,aerator_on\n";
+        const body = history
+          .map((r) => `${new Date(r.timestamp).toISOString()},${r.do},${r.ph},${r.temp},${Boolean(r.aeratorOn)}`)
+          .join("\n");
+        const blob = new Blob([header + body], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "pondpulse-telemetry.csv";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      });
+
+      // Model Evaluation Modal
+      el.btnEvalModal.addEventListener("click", () => {
+        const evalRes = evaluateForecastModel(history, forecaster);
+        const labels = {
+          do: "Dissolved Oxygen (mg/L)",
+          ph: "Pond pH",
+          temp: "Water Temperature (°C)"
+        };
+        el.evalTbody.innerHTML = Object.entries(evalRes)
+          .map(([k, r]) => {
+            const sign = r.skill >= 0 ? "+" : "";
+            return `
+              <tr>
+                <td><strong>${labels[k]}</strong></td>
+                <td class="num">${r.mae.toFixed(3)}</td>
+                <td class="num">${r.rmse.toFixed(3)}</td>
+                <td class="num">${r.baseMae.toFixed(3)}</td>
+                <td class="num" style="color: ${r.skill >= 0 ? "var(--healthy)" : "var(--watch)"};">${sign}${r.skill.toFixed(1)}%</td>
+              </tr>
+            `;
+          })
+          .join("");
+        el.evalDialog.showModal();
+      });
+
+      el.btnCloseEval.addEventListener("click", () => el.evalDialog.close());
+
+      // Boot
+      buildBubbles();
+      resetSimulation();
+      setSpeed(1);
+    })();
+  </script>
+</body>
+</html>
